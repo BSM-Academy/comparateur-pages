@@ -19,21 +19,23 @@
   .seg { display:flex; border:1px solid #444; border-radius:8px; overflow:hidden; }
   .seg button { background:#222; color:#ccc; border:0; padding:8px 10px; cursor:pointer; font-size:13px; }
   .seg button.on { background:var(--sauge); color:var(--noir); font-weight:600; }
-  label.case { display:flex; gap:5px; align-items:center; color:#ccc; cursor:pointer; }
   #go { background:var(--sauge); color:var(--noir); border:0; border-radius:8px; padding:10px 18px; font-weight:700; font-size:14px; cursor:pointer; }
-  #go:disabled { opacity:.5; cursor:wait; }
   main { flex:1; display:flex; gap:12px; padding:12px; min-height:0; }
   .colonne { flex:1; display:flex; flex-direction:column; min-width:0; background:#fff; border:1px solid var(--bord); border-radius:12px; overflow:hidden; }
   .titre { padding:8px 12px; font-size:12px; border-bottom:1px solid var(--bord); display:flex; justify-content:space-between; gap:8px; align-items:center; }
   .titre a { color:#555; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .titre b { color:var(--sauge); flex:none; }
-  .vue { flex:1; overflow-y:auto; overflow-x:hidden; background:#fafafa; }
-  .vue img { display:block; margin:0 auto; width:100%; }
-  main.mobile .vue img { max-width:390px; box-shadow:0 0 0 1px var(--bord); }
-  .vide { height:100%; display:grid; place-items:center; color:#888; font-size:14px; text-align:center; padding:20px; }
-  .chargement::after { content:""; display:block; width:28px; height:28px; margin:14px auto 0; border:3px solid var(--bord); border-top-color:var(--sauge); border-radius:50%; animation:t 1s linear infinite; }
-  @keyframes t { to { transform:rotate(360deg); } }
-  .erreur { color:#b3261e; }
+  .boite { flex:1; position:relative; overflow:hidden; background:#fafafa; }
+  .boite iframe { position:absolute; top:0; border:0; background:#fff; transform-origin:0 0; }
+  .vide { position:absolute; inset:0; display:grid; place-items:center; color:#888; font-size:14px; text-align:center; padding:20px; }
+  #aide { display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); place-items:center; z-index:9; }
+  #aide.on { display:grid; }
+  #aide > div { background:#fff; border-radius:14px; max-width:560px; padding:24px 28px; line-height:1.5; font-size:15px; }
+  #aide h2 { margin:0 0 6px; font-size:20px; }
+  #aide ol { padding-left:20px; }
+  #aide code { background:var(--gris); padding:2px 6px; border-radius:5px; }
+  #aide a.btn { display:inline-block; background:var(--sauge); color:var(--noir); font-weight:700; padding:10px 16px; border-radius:8px; text-decoration:none; }
+  #aide small { color:#666; }
 </style>
 </head>
 <body>
@@ -44,17 +46,31 @@
   <div class="options">
     <div class="seg" id="appareil"><button data-v="mobile" class="on">📱 Mobile</button><button data-v="pc">💻 PC</button></div>
     <div class="seg" id="sync" title="Comment les deux pages défilent ensemble"><button data-v="prop" class="on">Défilement proportionnel</button><button data-v="px">Identique</button></div>
-    <label class="case" title="Refait la capture au lieu de reprendre celle en mémoire (utile après une modification de la page)"><input type="checkbox" id="frais"> Capture fraîche</label>
     <button id="go">Comparer</button>
   </div>
 </header>
-<main id="main" class="mobile">
-  <section class="colonne"><div class="titre"><b>Page 1</b><a id="lienA" target="_blank" rel="noopener"></a></div><div class="vue" id="vueA"><div class="vide">Colle deux liens en haut, puis « Comparer ».</div></div></section>
-  <section class="colonne"><div class="titre"><b>Page 2</b><a id="lienB" target="_blank" rel="noopener"></a></div><div class="vue" id="vueB"><div class="vide">Quand tu défiles d'un côté, l'autre suit.</div></div></section>
+<main id="main">
+  <section class="colonne"><div class="titre"><b>Page 1</b><a id="lienA" target="_blank" rel="noopener"></a></div><div class="boite" id="boiteA"><div class="vide">Colle deux liens en haut, puis « Comparer ».</div></div></section>
+  <section class="colonne"><div class="titre"><b>Page 2</b><a id="lienB" target="_blank" rel="noopener"></a></div><div class="boite" id="boiteB"><div class="vide">Ce sont les vrais sites : tu peux cliquer, et quand tu défiles d'un côté, l'autre suit.</div></div></section>
 </main>
+
+<div id="aide"><div>
+  <h2>Installe l'extension (une seule fois)</h2>
+  <p>Les boutiques Shopify interdisent d'être affichées dans une autre page. L'extension lève cette interdiction <b>seulement dans l'onglet du comparateur</b> et synchronise le défilement.</p>
+  <ol>
+    <li><a class="btn" href="bsm-comparateur-extension.zip" download>Télécharger l'extension</a>, puis double-clique sur le fichier pour le décompresser.</li>
+    <li>Dans Chrome, ouvre <code>chrome://extensions</code> (copie-colle dans la barre d'adresse).</li>
+    <li>En haut à droite, active <b>Mode développeur</b>.</li>
+    <li>Clique sur <b>Charger l'extension non empaquetée</b> et choisis le dossier <b>bsm-comparateur-extension</b>.</li>
+    <li>Reviens ici et recharge la page.</li>
+  </ol>
+  <small>Ne supprime pas le dossier après l'installation : Chrome l'utilise.</small>
+</div></div>
+
 <script>
 const $ = id => document.getElementById(id);
-const etat = { appareil:"mobile", sync:"prop" };
+const etat = { appareil:"mobile", sync:"prop", pret:false };
+const cadres = { A:null, B:null };
 
 function segment(id, cle, apres) {
   $(id).querySelectorAll("button").forEach(b => b.onclick = () => {
@@ -62,8 +78,8 @@ function segment(id, cle, apres) {
     etat[cle] = b.dataset.v; if (apres) apres();
   });
 }
-segment("appareil", "appareil");
-segment("sync", "sync", () => caler($("vueA"), $("vueB")));
+segment("appareil", "appareil", () => { if (cadres.A) comparer(); });
+segment("sync", "sync");
 
 function propre(u) {
   u = (u || "").trim();
@@ -72,75 +88,71 @@ function propre(u) {
   return u;
 }
 
-// Masque les éléments fixes (barre « Ajouter au panier » collante, pop-up, chat) qui, sur une capture
-// pleine page, restent figés au milieu ; l'en-tête collant est remis en haut de page.
-const NETTOYAGE = 'function f(){document.querySelectorAll("body *").forEach(function(e){var s=getComputedStyle(e);if(s.position==="fixed"){var r=e.getBoundingClientRect();if(r.top<=5&&r.height<200){e.style.setProperty("position","absolute","important")}else{e.style.setProperty("display","none","important")}}else if(s.position==="sticky"){e.style.setProperty("position","relative","important")}})}f();var n=0,t=setInterval(function(){f();if(++n>15)clearInterval(t)},300);';
-
-async function capture(url) {
-  const mobile = etat.appareil === "mobile";
-  const p = new URLSearchParams({
-    url, screenshot:"true", fullPage:"true", meta:"false",
-    "viewport.width": mobile ? "390" : "1440",
-    "viewport.height": mobile ? "844" : "900",
-    "viewport.isMobile": mobile ? "true" : "false",
-    "viewport.deviceScaleFactor": mobile ? "2" : "1",
-    waitForTimeout:"3000", scripts: NETTOYAGE
-  });
-  if ($("frais").checked) p.set("force", "true");
-  const r = await fetch("https://api.microlink.io/?" + p);
-  const d = await r.json();
-  if (d.status !== "success" || !d.data?.screenshot?.url) {
-    if (r.status === 429 || /rate limit/i.test(d.message || "")) throw new Error("Limite gratuite du jour atteinte (≈ 50 captures). Réessaie demain.");
-    throw new Error(d.message || "Capture impossible pour cette page.");
+function placer(boite, f) {
+  const L = boite.clientWidth, H = boite.clientHeight;
+  if (etat.appareil === "mobile") {
+    const w = Math.min(390, L);
+    Object.assign(f.style, { width:w+"px", height:H+"px", left:((L-w)/2)+"px", transform:"none" });
+  } else {
+    const w = 1440, k = Math.min(1, L / w);
+    Object.assign(f.style, { width:w+"px", height:(H/k)+"px", left:"0px", transform:`scale(${k})` });
   }
-  return d.data.screenshot.url;
 }
 
-async function remplir(vue, lien, url) {
+function charger(cote, url) {
+  const boite = $("boite"+cote), lien = $("lien"+cote);
   lien.textContent = url; lien.href = url;
-  vue.innerHTML = '<div class="vide chargement">Capture de la page en cours…<br>(10 à 30 secondes)</div>';
-  try {
-    const src = await capture(url);
-    await new Promise((ok, ko) => { const i = new Image(); i.onload = ok; i.onerror = () => ko(new Error("Image non chargée")); i.src = src; });
-    vue.innerHTML = ""; const img = document.createElement("img"); img.src = src; img.alt = url; vue.appendChild(img);
-    vue.scrollTop = 0;
-  } catch (e) {
-    vue.innerHTML = '<div class="vide erreur">' + e.message + '</div>';
-  }
+  boite.innerHTML = "";
+  const f = document.createElement("iframe");
+  f.src = url;
+  f.setAttribute("allow", "clipboard-write; autoplay; fullscreen");
+  boite.appendChild(f); placer(boite, f);
+  cadres[cote] = f;
 }
 
-async function comparer() {
+function comparer() {
+  if (!etat.pret) { $("aide").classList.add("on"); return; }
   const a = propre($("a").value), b = propre($("b").value);
   if (!a || !b) { alert("Colle les deux liens."); return; }
   $("a").value = a; $("b").value = b;
-  const q = new URLSearchParams({ a, b, v: etat.appareil });
-  history.replaceState(null, "", "?" + q);
-  $("main").className = etat.appareil;
-  $("go").disabled = true;
-  await Promise.all([ remplir($("vueA"), $("lienA"), a), remplir($("vueB"), $("lienB"), b) ]);
-  $("go").disabled = false;
+  history.replaceState(null, "", "?" + new URLSearchParams({ a, b, v: etat.appareil }));
+  charger("A", a); charger("B", b);
 }
+window.addEventListener("resize", () => ["A","B"].forEach(c => cadres[c] && placer($("boite"+c), cadres[c])));
 
-// Défilement synchronisé
+// Défilement synchronisé : les pages envoient leur position (via l'extension), on la renvoie à l'autre.
 let meneur = null, relache;
-function caler(src, dst) {
-  const maxS = src.scrollHeight - src.clientHeight, maxD = dst.scrollHeight - dst.clientHeight;
-  dst.scrollTop = etat.sync === "prop" && maxS > 0 ? src.scrollTop / maxS * maxD : src.scrollTop;
-}
-[["vueA","vueB"],["vueB","vueA"]].forEach(([s, d]) => {
-  const src = $(s), dst = $(d);
-  const prendre = () => { meneur = src; clearTimeout(relache); relache = setTimeout(() => meneur = null, 200); };
-  ["wheel","touchstart","mousedown","keydown"].forEach(ev => src.addEventListener(ev, prendre, { passive:true }));
-  src.addEventListener("scroll", () => { if (meneur === null || meneur === src) { prendre(); caler(src, dst); } }, { passive:true });
+window.addEventListener("message", m => {
+  const d = m.data || {};
+  if (d.bsmExtension) return demarrer();
+  if (!d.bsm) return;
+  const src = m.source === cadres.A?.contentWindow ? "A" : m.source === cadres.B?.contentWindow ? "B" : null;
+  if (!src) return;
+  const autre = cadres[src === "A" ? "B" : "A"];
+  if (d.bsm === "main") { meneur = src; clearTimeout(relache); relache = setTimeout(() => meneur = null, 250); return; }
+  if (d.bsm === "scroll" && meneur === src && autre) {
+    clearTimeout(relache); relache = setTimeout(() => meneur = null, 250);
+    const ordre = etat.sync === "prop" ? { bsm:"aller", ratio: d.max > 0 ? d.y / d.max : 0 } : { bsm:"aller", y: d.y };
+    autre.contentWindow.postMessage(ordre, "*");
+  }
 });
 
 $("go").onclick = comparer;
 ["a","b"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") comparer(); }));
 
-// Lien partageable : ?a=...&b=...&v=mobile|pc
 const q = new URLSearchParams(location.search);
-if (q.get("v") === "pc") $("appareil").querySelector('[data-v="pc"]').click();
-if (q.get("a") && q.get("b")) { $("a").value = q.get("a"); $("b").value = q.get("b"); comparer(); }
+if (q.get("v") === "pc") { etat.appareil = "pc"; $("appareil").querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.v === "pc")); }
+if (q.get("a")) $("a").value = q.get("a");
+if (q.get("b")) $("b").value = q.get("b");
+
+let demarre = false;
+function demarrer() {
+  if (demarre) return; demarre = true; etat.pret = true;
+  $("aide").classList.remove("on");
+  if ($("a").value && $("b").value) comparer();
+}
+if (document.documentElement.dataset.bsmExtension === "1") demarrer();
+setTimeout(() => { if (!etat.pret) $("aide").classList.add("on"); }, 1500);
 </script>
 </body>
 </html>

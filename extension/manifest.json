@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "BSM Comparateur de pages",
+  "version": "1.0",
+  "description": "Affiche deux vraies pages produit côte à côte sur bsm-academy.github.io/comparateur-pages et synchronise leur défilement.",
+  "permissions": ["declarativeNetRequest", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "fond.js" },
+  "content_scripts": [
+    { "matches": ["https://bsm-academy.github.io/comparateur-pages/*"], "js": ["presence.js"], "run_at": "document_start" },
+    { "matches": ["http://*/*", "https://*/*"], "js": ["cadre.js"], "all_frames": true, "run_at": "document_start" }
+  ]
+}
