@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comparateur de pages produit · BSM Academy</title>
+<style>
+  :root { --sauge:#8fa98a; --noir:#111; --gris:#f3f4f1; --bord:#d9ddd5; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; color:var(--noir); background:var(--gris); }
+  body { display:flex; flex-direction:column; }
+  header { background:var(--noir); color:#fff; padding:12px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  header h1 { font-size:16px; margin:0 12px 0 0; white-space:nowrap; }
+  header h1 span { color:var(--sauge); }
+  .champ { flex:1 1 260px; display:flex; align-items:center; gap:6px; }
+  .champ b { background:var(--sauge); color:var(--noir); border-radius:50%; width:22px; height:22px; display:grid; place-items:center; font-size:12px; flex:none; }
+  input[type=url] { width:100%; padding:9px 10px; border-radius:8px; border:1px solid #444; background:#222; color:#fff; font-size:14px; }
+  .options { display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-size:13px; }
+  .seg { display:flex; border:1px solid #444; border-radius:8px; overflow:hidden; }
+  .seg button { background:#222; color:#ccc; border:0; padding:8px 10px; cursor:pointer; font-size:13px; }
+  .seg button.on { background:var(--sauge); color:var(--noir); font-weight:600; }
+  label.case { display:flex; gap:5px; align-items:center; color:#ccc; cursor:pointer; }
+  #go { background:var(--sauge); color:var(--noir); border:0; border-radius:8px; padding:10px 18px; font-weight:700; font-size:14px; cursor:pointer; }
+  #go:disabled { opacity:.5; cursor:wait; }
+  main { flex:1; display:flex; gap:12px; padding:12px; min-height:0; }
+  .colonne { flex:1; display:flex; flex-direction:column; min-width:0; background:#fff; border:1px solid var(--bord); border-radius:12px; overflow:hidden; }
+  .titre { padding:8px 12px; font-size:12px; border-bottom:1px solid var(--bord); display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .titre a { color:#555; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .titre b { color:var(--sauge); flex:none; }
+  .vue { flex:1; overflow-y:auto; overflow-x:hidden; background:#fafafa; }
+  .vue img { display:block; margin:0 auto; width:100%; }
+  main.mobile .vue img { max-width:390px; box-shadow:0 0 0 1px var(--bord); }
+  .vide { height:100%; display:grid; place-items:center; color:#888; font-size:14px; text-align:center; padding:20px; }
+  .chargement::after { content:""; display:block; width:28px; height:28px; margin:14px auto 0; border:3px solid var(--bord); border-top-color:var(--sauge); border-radius:50%; animation:t 1s linear infinite; }
+  @keyframes t { to { transform:rotate(360deg); } }
+  .erreur { color:#b3261e; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Comparateur <span>de pages</span></h1>
+  <div class="champ"><b>1</b><input id="a" type="url" placeholder="Lien de la page 1 (ex. le concurrent)"></div>
+  <div class="champ"><b>2</b><input id="b" type="url" placeholder="Lien de la page 2 (ex. ta page)"></div>
+  <div class="options">
+    <div class="seg" id="appareil"><button data-v="mobile" class="on">📱 Mobile</button><button data-v="pc">💻 PC</button></div>
+    <div class="seg" id="sync" title="Comment les deux pages défilent ensemble"><button data-v="prop" class="on">Défilement proportionnel</button><button data-v="px">Identique</button></div>
+    <label class="case" title="Refait la capture au lieu de reprendre celle en mémoire (utile après une modification de la page)"><input type="checkbox" id="frais"> Capture fraîche</label>
+    <button id="go">Comparer</button>
+  </div>
+</header>
+<main id="main" class="mobile">
+  <section class="colonne"><div class="titre"><b>Page 1</b><a id="lienA" target="_blank" rel="noopener"></a></div><div class="vue" id="vueA"><div class="vide">Colle deux liens en haut, puis « Comparer ».</div></div></section>
+  <section class="colonne"><div class="titre"><b>Page 2</b><a id="lienB" target="_blank" rel="noopener"></a></div><div class="vue" id="vueB"><div class="vide">Quand tu défiles d'un côté, l'autre suit.</div></div></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const etat = { appareil:"mobile", sync:"prop" };
+
+function segment(id, cle, apres) {
+  $(id).querySelectorAll("button").forEach(b => b.onclick = () => {
+    $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+    etat[cle] = b.dataset.v; if (apres) apres();
+  });
+}
+segment("appareil", "appareil");
+segment("sync", "sync", () => caler($("vueA"), $("vueB")));
+
+function propre(u) {
+  u = (u || "").trim();
+  if (!u) return "";
+  if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+  return u;
+}
+
+async function capture(url) {
+  const mobile = etat.appareil === "mobile";
+  const p = new URLSearchParams({
+    url, screenshot:"true", fullPage:"true", meta:"false",
+    "viewport.width": mobile ? "390" : "1440",
+    "viewport.height": mobile ? "844" : "900",
+    "viewport.isMobile": mobile ? "true" : "false",
+    "viewport.deviceScaleFactor": mobile ? "2" : "1",
+    waitForTimeout:"2500", scroll:"false"
+  });
+  if ($("frais").checked) p.set("force", "true");
+  const r = await fetch("https://api.microlink.io/?" + p);
+  const d = await r.json();
+  if (d.status !== "success" || !d.data?.screenshot?.url) {
+    if (r.status === 429) throw new Error("Limite gratuite du jour atteinte (≈ 50 captures). Réessaie demain.");
+    throw new Error(d.message || "Capture impossible pour cette page.");
+  }
+  return d.data.screenshot.url;
+}
+
+async function remplir(vue, lien, url) {
+  lien.textContent = url; lien.href = url;
+  vue.innerHTML = '<div class="vide chargement">Capture de la page en cours…<br>(10 à 30 secondes)</div>';
+  try {
+    const src = await capture(url);
+    await new Promise((ok, ko) => { const i = new Image(); i.onload = ok; i.onerror = () => ko(new Error("Image non chargée")); i.src = src; });
+    vue.innerHTML = ""; const img = document.createElement("img"); img.src = src; img.alt = url; vue.appendChild(img);
+    vue.scrollTop = 0;
+  } catch (e) {
+    vue.innerHTML = '<div class="vide erreur">' + e.message + '</div>';
+  }
+}
+
+async function comparer() {
+  const a = propre($("a").value), b = propre($("b").value);
+  if (!a || !b) { alert("Colle les deux liens."); return; }
+  $("a").value = a; $("b").value = b;
+  const q = new URLSearchParams({ a, b, v: etat.appareil });
+  history.replaceState(null, "", "?" + q);
+  $("main").className = etat.appareil;
+  $("go").disabled = true;
+  await Promise.all([ remplir($("vueA"), $("lienA"), a), remplir($("vueB"), $("lienB"), b) ]);
+  $("go").disabled = false;
+}
+
+// Défilement synchronisé
+let meneur = null, relache;
+function caler(src, dst) {
+  const maxS = src.scrollHeight - src.clientHeight, maxD = dst.scrollHeight - dst.clientHeight;
+  dst.scrollTop = etat.sync === "prop" && maxS > 0 ? src.scrollTop / maxS * maxD : src.scrollTop;
+}
+[["vueA","vueB"],["vueB","vueA"]].forEach(([s, d]) => {
+  const src = $(s), dst = $(d);
+  const prendre = () => { meneur = src; clearTimeout(relache); relache = setTimeout(() => meneur = null, 200); };
+  ["wheel","touchstart","mousedown","keydown"].forEach(ev => src.addEventListener(ev, prendre, { passive:true }));
+  src.addEventListener("scroll", () => { if (meneur === null || meneur === src) { prendre(); caler(src, dst); } }, { passive:true });
+});
+
+$("go").onclick = comparer;
+["a","b"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") comparer(); }));
+
+// Lien partageable : ?a=...&b=...&v=mobile|pc
+const q = new URLSearchParams(location.search);
+if (q.get("v") === "pc") $("appareil").querySelector('[data-v="pc"]').click();
+if (q.get("a") && q.get("b")) { $("a").value = q.get("a"); $("b").value = q.get("b"); comparer(); }
+</script>
+</body>
+</html>
