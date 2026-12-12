@@ -72,6 +72,10 @@ function propre(u) {
   return u;
 }
 
+// Masque les éléments fixes (barre « Ajouter au panier » collante, pop-up, chat) qui, sur une capture
+// pleine page, restent figés au milieu ; l'en-tête collant est remis en haut de page.
+const NETTOYAGE = 'function f(){document.querySelectorAll("body *").forEach(function(e){var s=getComputedStyle(e);if(s.position==="fixed"){var r=e.getBoundingClientRect();if(r.top<=5&&r.height<200){e.style.setProperty("position","absolute","important")}else{e.style.setProperty("display","none","important")}}else if(s.position==="sticky"){e.style.setProperty("position","relative","important")}})}f();var n=0,t=setInterval(function(){f();if(++n>15)clearInterval(t)},300);';
+
 async function capture(url) {
   const mobile = etat.appareil === "mobile";
   const p = new URLSearchParams({
@@ -80,13 +84,13 @@ async function capture(url) {
     "viewport.height": mobile ? "844" : "900",
     "viewport.isMobile": mobile ? "true" : "false",
     "viewport.deviceScaleFactor": mobile ? "2" : "1",
-    waitForTimeout:"2500", scroll:"false"
+    waitForTimeout:"3000", scripts: NETTOYAGE
   });
   if ($("frais").checked) p.set("force", "true");
   const r = await fetch("https://api.microlink.io/?" + p);
   const d = await r.json();
   if (d.status !== "success" || !d.data?.screenshot?.url) {
-    if (r.status === 429) throw new Error("Limite gratuite du jour atteinte (≈ 50 captures). Réessaie demain.");
+    if (r.status === 429 || /rate limit/i.test(d.message || "")) throw new Error("Limite gratuite du jour atteinte (≈ 50 captures). Réessaie demain.");
     throw new Error(d.message || "Capture impossible pour cette page.");
   }
   return d.data.screenshot.url;
